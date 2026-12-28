@@ -30,10 +30,10 @@ const FUEL_CLOSED: Raw = ['Fuel selector', 'Closed', 'fuel|selector', 'closed|of
 const PROPER_TANK: Raw = ['Fuel selector', 'Proper tank', 'fuel|selector', 'proper|correct|fullest']
 const PUMP_ON: Raw = ['Electrical fuel pump', 'On', 'pump', 'on']
 const PUMP_OFF: Raw = ['Electrical fuel pump', 'Off', 'pump', 'off']
-const PARAMS: Raw = ['Engine parameters', 'Check', 'parameters', 'check|monitor|verify']
+const PARAMS: Raw = ['Engine parameters', 'Check', 'parameters|instruments|gauges', 'check|monitor|verify']
 const NO_OVERSPEED: Raw = ['Airspeed', 'Avoid overspeed', 'speed|overspeed', 'overspeed']
 const SPEED_UP: Raw = ['Airspeed', 'Increase', 'speed', 'increase']
-const POWER_DOWN: Raw = ['Power', 'Reduce', 'power|thrust', 'reduce']
+const POWER_DOWN: Raw = ['Power', 'Reduce', 'power|thrust|throttle|lever', 'reduce']
 const GLIDE_BOTH: Raw = [
   'Airspeed (glide)', '73 KIAS without flaps, 65 KIAS with flaps', 'speed|glide', '73 & 65',
 ]
@@ -69,8 +69,8 @@ const FADEC = 'FADEC & propeller'
 
 export const CHECKLISTS: Checklist[] = [
   list('ef-takeoff', ENGINE, 'Engine failure during take-off', sec('',
-    ['Thrust lever', 'Idle', 'thrust|throttle|lever', 'idle'],
-    ['Brakes', 'Apply', 'brakes', 'apply'],
+    ['Thrust lever', 'Idle', 'thrust|throttle|lever|power', 'idle|closed'],
+    ['Brakes', 'Apply', 'brakes', 'apply|on|press'],
     ['Flaps', 'Retract', 'flaps', 'retract|up'],
     MASTER_OFF, ALT_OFF, BATTS)),
 
@@ -81,7 +81,7 @@ export const CHECKLISTS: Checklist[] = [
 
   list('power-loss', ENGINE, 'Power loss during flight',
     sec('',
-      ['Thrust lever', 'Full forward', 'thrust|throttle|lever', 'forward|full|max'],
+      ['Thrust lever', 'Full forward', 'thrust|throttle|lever|power', 'forward|full|max'],
       PROPER_TANK,
       ['Fuel quantity & temp', 'Check', 'quantity & temperature', 'check|verify'],
       PUMP_ON, GLIDE_BOTH, PARAMS),
@@ -89,7 +89,7 @@ export const CHECKLISTS: Checklist[] = [
 
   list('ef-flight', ENGINE, 'Engine failure during flight', sec('',
     PROPER_TANK, PUMP_ON, PARAMS,
-    ['Thrust', 'Check engine responds to power changes', 'thrust|throttle|power', 'responds|response|changes'],
+    ['Thrust', 'Check engine responds to power changes', 'thrust|throttle|power|lever', 'responds|response|changes'],
     PRACTICAL)),
 
   list('abnormal-engine', ENGINE, 'Abnormal engine behaviour',
@@ -106,16 +106,16 @@ export const CHECKLISTS: Checklist[] = [
       ['Airspeed', '65 - 85 KIAS, max 100 KIAS', 'speed', '65 & 85 & 100'],
       ['Glide', 'Below 13000 ft', 'glide|below|altitude', '13000'],
       PROPER_TANK, PUMP_ON,
-      ['Thrust lever', 'Idle', 'thrust|throttle|lever', 'idle'],
+      ['Thrust lever', 'Idle', 'thrust|throttle|lever|power', 'idle|closed'],
       ['Engine master', 'Off then on', 'engine & master', 'off & on']),
     sec('If propeller does not turn',
       ['Starter', 'On', 'starter', 'on'],
-      ['Engine power', 'Check', 'power', 'check|verify'],
-      ['Thrust lever', 'Full forward, check engine parameters normal', 'thrust|throttle|lever', 'forward|full & parameters|normal'])),
+      ['Engine power', 'Check', 'power|thrust', 'check|verify'],
+      ['Thrust lever', 'Full forward, check engine parameters normal', 'thrust|throttle|lever|power', 'forward|full & parameters|normal'])),
 
   list('landing-no-power', LAND_FIRE, 'Emergency landing without power',
     sec('',
-      ['Field', 'Selected', 'field', 'select|chosen|pick'],
+      ['Field', 'Selected', 'field|site', 'select|chosen|pick'],
       ['Airspeed (glide)', '73 KIAS', 'speed|glide', '73'],
       FUEL_CLOSED, MASTER_OFF,
       ['Flaps', 'As required', 'flaps', 'required'],
@@ -129,7 +129,7 @@ export const CHECKLISTS: Checklist[] = [
   list('fire-ground', LAND_FIRE, 'Engine fire when start-up or take-off', sec('',
     MASTER_OFF, FUEL_CLOSED, PUMP_OFF, BATTS,
     ['Fire extinguisher', 'Activate', 'extinguisher', 'activate|use|discharge'],
-    ['Vacate', 'Immediately', 'vacate|evacuate|exit', 'immediately|now'])),
+    ['Vacate', 'Immediately', 'vacate|evacuate|exit|leave', 'immediately|now'])),
 
   list('fire-flight', LAND_FIRE, 'Engine fire in flight',
     sec('',
@@ -153,7 +153,7 @@ export const CHECKLISTS: Checklist[] = [
 
   list('oil-pressure', TEMPS, 'Loss of oil pressure',
     sec('',
-      ['Power', 'Reduce, as quick as possible', 'power|thrust', 'reduce'],
+      ['Power', 'Reduce, as quick as possible', 'power|thrust|throttle|lever', 'reduce'],
       ['Oil pressure', 'Check', 'pressure', 'check|verify']),
     sec('If high', ASAP, PREPARE, EXPECT)),
 
@@ -180,7 +180,7 @@ export const CHECKLISTS: Checklist[] = [
       ['Expect engine failure', 'Squawk 7700', 'expect|anticipate|failure', '7700'])),
 
   list('gearbox-temp', TEMPS, 'High gearbox temperature', sec('',
-    ['Power', 'Reduce 55-75%', 'power|thrust', '55 & 75'],
+    ['Power', 'Reduce 55-75%', 'power|thrust|throttle|lever', '55 & 75'],
     PRACTICAL)),
 
   list('alternator', ELEC, 'Alternator failure',
@@ -220,17 +220,17 @@ export const CHECKLISTS: Checklist[] = [
   list('prop-high', FADEC, 'Propeller RPM high', sec('',
     POWER_DOWN,
     ['Airspeed', 'Below 100 KIAS', 'speed', '100'],
-    ['Power', 'As required', 'power|thrust', 'required'],
+    ['Power', 'As required', 'power|thrust|throttle|lever', 'required'],
     PRACTICAL)),
 
   list('prop-fluctuation', FADEC, 'Fluctuations in propeller RPM (+/- 100 RPM)',
-    sec('', ['Thrust setting for', 'Stable RPM', 'thrust|throttle|power|rpm', 'stable']),
+    sec('', ['Thrust setting for', 'Stable RPM', 'thrust|throttle|power|lever|rpm', 'stable']),
     sec('If fails',
-      ['Power', 'Max', 'power|thrust', 'max|full'],
+      ['Power', 'Max', 'power|thrust|throttle|lever', 'max|full'],
       ['Airspeed', 'Below 100 KIAS', 'speed', '100'],
       ['If stabilizes, continue flight', '', 'stable|stabilizes', 'continue']),
     sec('If unstable',
-      ['Power', '55-75%', 'power|thrust', '55 & 75'],
+      ['Power', '55-75%', 'power|thrust|throttle|lever', '55 & 75'],
       ['Airspeed', 'Below 110 KIAS', 'speed', '110'],
       PRACTICAL)),
 ]

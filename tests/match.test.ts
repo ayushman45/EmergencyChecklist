@@ -19,7 +19,9 @@ describe('every item on the card', () => {
 
 describe('accepts the major words', () => {
   it.each([
-    ['throttle idle', 'ef-takeoff', 0, 0], ['breaks apply', 'ef-takeoff', 0, 1], ['1. thrust idle', 'ef-takeoff', 0, 0],
+    ['power idle', 'ef-takeoff', 0, 0], ['power lever idle', 'restart', 0, 4], ['throttle closed', 'ef-takeoff', 0, 0],
+    ['power full forward', 'power-loss', 0, 0], ['throttle reduce', 'oil-temp', 0, 1], ['thrust max', 'prop-fluctuation', 1, 0],
+    ['brakes on', 'ef-takeoff', 0, 1], ['throttle idle', 'ef-takeoff', 0, 0], ['breaks apply', 'ef-takeoff', 0, 1], ['1. thrust idle', 'ef-takeoff', 0, 0],
     ['battery and emergency battery off', 'ef-takeoff', 0, 5], ['altenator off', 'ef-takeoff', 0, 4],
     ['speed 73 no flaps 65 with flaps', 'ef-after-takeoff', 0, 0],
     ['airspeed without flaps 73 with flaps 65', 'ef-after-takeoff', 0, 0],
@@ -35,7 +37,7 @@ describe('accepts the major words', () => {
 
 describe('never passes a dangerous mix-up', () => {
   it.each([
-    ['fuel selector open', 'ef-after-takeoff', 0, 1], ['engine master on', 'ef-takeoff', 0, 3],
+    ['power full', 'ef-takeoff', 0, 0], ['power idle', 'power-loss', 0, 0], ['fuel selector open', 'ef-after-takeoff', 0, 1], ['engine master on', 'ef-takeoff', 0, 3],
     ['airspeed decrease', 'oil-temp', 0, 0], ['power increase', 'oil-temp', 0, 1],
     ['land as soon as practical', 'power-loss', 1, 0], ['land as soon as possible', 'ef-flight', 0, 4],
     ['airspeed 65 without flaps 73 with flaps', 'ef-after-takeoff', 0, 0],
