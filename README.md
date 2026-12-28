@@ -25,9 +25,7 @@ npm run build    # output in dist/
 
 ## Put it on your phone
 
-1. In this repo, open **Settings > Pages** and set **Source** to **GitHub Actions**.
-2. Open **Actions > Deploy to GitHub Pages** and tap **Run workflow**.
-3. Open https://ayushman45.github.io/EmergencyChecklist/ on your phone, then:
+Import this repo in Netlify; `netlify.toml` already holds the build settings. Open the Netlify address on your phone, then:
 
 - **Android (Chrome)**: tap *Install on this phone* on the home screen of the app.
 - **iPhone (Safari)**: Share, then *Add to Home Screen*.
