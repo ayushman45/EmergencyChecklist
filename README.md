@@ -9,6 +9,8 @@ An installable, offline web app for learning the PA-28-181 Archer III emergency 
 - **Learn**: each checklist one item at a time, then the full card.
 - **Test 1, Arrange**: put the items in order.
 - **Test 2, Write**: type the items from memory. Marked on key words, not exact sentences.
+- **Smart marking**: a small language model (all-MiniLM-L6-v2, 23 MB) downloads by itself and runs on the phone. It
+  reviews written answers the key words miss, like "shed unnecessary electrics" for "Electrical load: Reduce".
 - **Full mocks**: random emergencies, timed, no marks until the end. Separate Arrange, Written and Voice (beta) mocks.
 - **Voice beta**: Whisper speech to text running on the phone. Download the model once, then it works offline.
 
@@ -43,6 +45,15 @@ All procedures are in `src/lib/checklists.ts`. Each item is:
 
 `|` means either word is accepted; `&` means both are needed. Run `npm test` after editing.
 Synonyms, abbreviations and speech mishearings are in `src/lib/match.ts`.
+
+## How written answers are marked
+
+1. **Key words** (`src/lib/match.ts`). A match passes.
+2. **Model** (`src/lib/judge.ts`) looks at what is left. It may turn a miss into a pass, shown as `≈`.
+3. **Fixed checks** overrule the model: opposites, refusals, numbers and different instructions never pass on its say.
+
+The model is not allowed to mark alone because it scores opposites as near-identical: "vents closed" against
+"Vents: Open" gets 0.90 out of 1. If the model is not installed, key words are used.
 
 ## Source
 

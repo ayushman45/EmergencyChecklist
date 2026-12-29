@@ -95,7 +95,8 @@ h2 { font-size: 15px; margin: 10px 0 8px; }
 .mark > div { flex: 1; min-width: 0; }
 .mark p { font-size: 14px; color: var(--soft); margin-top: 4px; overflow-wrap: anywhere; }
 .mark.correct .num { color: var(--good); } .mark.partial .num { color: var(--amber); } .mark.wrong .num { color: var(--title); }
-.mark.partial, .mark.wrong { background: var(--band); }
+.mark.meaning .num { color: var(--amber); }
+.mark.partial, .mark.wrong, .mark.meaning { background: var(--band); }
 summary { display: flex; justify-content: space-between; gap: 12px; padding: 14px 12px; font-weight: 700; cursor: pointer; }
 details .review { border-top: 1px solid var(--rule); } details .link { margin-left: 2px; }
 

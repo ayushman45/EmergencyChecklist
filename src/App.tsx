@@ -3,6 +3,7 @@ import { CHECKLISTS, byId, itemCount, type Checklist } from './lib/checklists'
 import { percent, type Row } from './lib/match'
 import { PASS, isDone, markLearned, saveMock, saveScore, useStore, type Kind } from './lib/store'
 import { MODELS, installedModel, loadModel, removeModel } from './lib/stt'
+import { startMeaning, useMeaning } from './lib/meaning'
 import { Line, Review, TESTS, shuffle } from './components/tests'
 
 const read = () => location.hash.replace(/^#\/?/, '').split('/')
@@ -77,10 +78,23 @@ function Home() {
           </ul>
         </section>
       ))}
+      <MeaningStatus />
       <p className="legal">
         Study aid only. PA-28-181 Archer III card, Issue 01 Rev 00, 01 June 2024. In the aircraft, use your current approved checklist.
       </p>
     </Page>
+  )
+}
+
+function MeaningStatus() {
+  const m = useMeaning()
+  if (m.state === 'ready') return <p className="hint">Smart marking is on. It works offline.</p>
+  if (m.state === 'loading') return <p className="hint" role="status">Setting up smart marking{m.mb > 0 && `: ${Math.round(m.mb)} of 23 MB`}. You can start studying now.</p>
+  return (
+    <div className="hint" role="status">
+      Smart marking is not installed, so written tests use key words only.{' '}
+      <button className="link" onClick={() => startMeaning(true)}>Install (23 MB)</button>
+    </div>
   )
 }
 

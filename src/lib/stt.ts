@@ -48,7 +48,9 @@ export async function removeModel() {
   worker?.terminate()
   worker = null
   localStorage.removeItem(KEY)
-  await Promise.all(['transformers-cache', 'voice-engine'].map((c) => caches.delete(c)))
+  // The marking model shares this store and the engine, so remove only the voice files.
+  const store = await caches.open('transformers-cache')
+  for (const req of await store.keys()) if (req.url.includes('whisper')) await store.delete(req)
 }
 
 export async function transcribe(blob: Blob): Promise<string> {

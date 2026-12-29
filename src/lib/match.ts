@@ -120,8 +120,9 @@ const OPPOSITE: Record<string, string[]> = {
   asap: ['practical'], idle: ['full', 'max', 'forward'], forward: ['idle', 'reduce'], full: ['idle', 'reduce'],
   max: ['idle', 'reduce'], retract: ['extend', 'down'], cold: ['hot'], unlatch: ['latch', 'close'],
   arm: ['disarm', 'off'], steady: ['extinguished'], extinguished: ['steady'], apply: ['release'], stable: ['unstable'],
-  pull: ['push'],
+  pull: ['push'], below: ['above', 'over', 'exceed', 'minimum'], activate: ['deactivate'], check: ['ignore'], normal: ['abnormal'],
 }
+const REFUSAL = new Set(['not', 'dont', 'don', 'never', 'ignore'])
 
 // Real words are never treated as typos of each other (increase/decrease, on/off).
 const VOCAB = new Set<string>([...Object.keys(OPPOSITE), ...Object.values(OPPOSITE).flat(), ...Object.values(CANON)])
@@ -170,6 +171,9 @@ function speedsSwapped(tokens: string[]): boolean {
   })
 }
 
+// Matter even when the marked key word is a number, as in "below 100" or "reduce 55-75%".
+const DIRECTION = ['below', 'reduce', 'increase']
+
 export function markTokens(tokens: string[], item: Item): Mark {
   if (!tokens.length) return mark('wrong', 'No answer')
   const c = compile(item)
@@ -178,7 +182,8 @@ export function markTokens(tokens: string[], item: Item): Mark {
   const nameOk = nameHits === c.name.length
   let actionOk = actionHits === c.action.length
 
-  const clash = c.action.flat().some((k) => (OPPOSITE[k] ?? []).some((o) => !c.own.has(o) && tokens.includes(o)))
+  const wanted = [...c.action.flat(), ...DIRECTION.filter((d) => c.own.has(d))]
+  const clash = tokens.some((t) => REFUSAL.has(t)) || wanted.some((k) => (OPPOSITE[k] ?? []).some((o) => !c.own.has(o) && tokens.includes(o)))
   if (c.orderedOffOn && tokens.indexOf('off') > tokens.lastIndexOf('on')) actionOk = false
   if (c.flapSpeeds && speedsSwapped(tokens)) return mark('wrong', 'Flap speeds swapped')
 
@@ -191,7 +196,7 @@ export function markTokens(tokens: string[], item: Item): Mark {
 
 export const markText = (text: string, item: Item) => markTokens(tokenize(text), item)
 
-export type Row = Mark & { section: string; label: string; expected: Item; given: string }
+export type Row = Mark & { byMeaning?: boolean } & { section: string; label: string; expected: Item; given: string }
 
 /** Written answers: one line per item. A right item on the wrong line gets half. */
 export function markWritten(answers: string[], items: Item[]): Mark[] {

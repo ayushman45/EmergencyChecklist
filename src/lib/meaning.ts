@@ -1,0 +1,79 @@
+// Loads the marking model in the background and applies it to written answers.
+import { useSyncExternalStore } from 'react'
+import { decide, guard } from './judge'
+import type { Row } from './match'
+
+type Status = { state: 'off' | 'loading' | 'ready'; mb: number }
+let status: Status = { state: 'off', mb: 0 }
+const listeners = new Set<() => void>()
+const setStatus = (s: Status) => { status = s; listeners.forEach((f) => f()) }
+export const useMeaning = () =>
+  useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f) }, () => status)
+
+let worker: Worker | null = null
+let bank: number[][] = []
+let next = 0
+const waiting = new Map<number, { ok: (v: number[][]) => void; fail: (e: Error) => void }>()
+
+function fail(message: string) {
+  waiting.forEach((w) => w.fail(new Error(message)))
+  waiting.clear()
+  worker?.terminate()
+  worker = null
+  setStatus({ state: 'off', mb: 0 })
+}
+function call(msg: object): Promise<number[][]> {
+  const id = ++next
+  return new Promise((ok, no) => {
+    waiting.set(id, { ok, fail: no })
+    worker!.postMessage({ id, ...msg })
+  })
+}
+
+export async function startMeaning(asked = false) {
+  if (status.state !== 'off') return
+  // Respect the phone's data saver unless the person asked for the download.
+  if (!asked && (navigator as any).connection?.saveData) return
+  setStatus({ state: 'loading', mb: 0 })
+  try {
+    // Offline storage must be running first, or the engine file is not kept.
+    if (import.meta.env.PROD && navigator.serviceWorker)
+      await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 5000))])
+    worker = new Worker(new URL('./judge.worker.ts', import.meta.url), { type: 'module' })
+    worker.onerror = () => fail('Marking model stopped')
+    worker.onmessage = ({ data }) => {
+      if (data.type === 'progress') return setStatus({ state: 'loading', mb: data.mb })
+      const w = waiting.get(data.id)
+      waiting.delete(data.id)
+      if (data.type === 'done') w?.ok(data.vectors)
+      else w?.fail(new Error(data.message))
+    }
+    bank = await call({ type: 'load', engine: new URL('./ort/', document.baseURI).href })
+    setStatus({ state: 'ready', mb: 23 })
+    navigator.storage?.persist?.().catch(() => {})
+  } catch (e) {
+    console.warn('Smart marking unavailable', e)
+    fail('Marking model unavailable')
+  }
+}
+
+const FINAL = /^(Wrong action|Flap speeds swapped|Right item, wrong place)/
+
+/** Lets the model turn misses into passes. Falls back to the key-word marks if it is not ready. */
+export async function reviewRows(rows: Row[]): Promise<Row[]> {
+  if (status.state !== 'ready') return rows
+  const open = rows.filter((r) => r.verdict !== 'correct' && !FINAL.test(r.note) && guard(r.given, r.expected))
+  if (!open.length) return rows
+  try {
+    const vectors = await Promise.race([
+      call({ type: 'embed', texts: open.map((r) => r.given.toLowerCase()) }),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 6000)),
+    ])
+    const passed = new Set(open.filter((r, i) => decide(vectors[i], r.expected, bank).ok))
+    return rows.map((r) => (passed.has(r)
+      ? { ...r, verdict: 'correct', score: 1, byMeaning: true, note: 'Accepted by meaning, so compare it with the card' }
+      : r))
+  } catch {
+    return rows
+  }
+}

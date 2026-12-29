@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { itemText, type Checklist, type Item } from '../lib/checklists'
 import { markSpoken, markWritten, type Mark, type Row } from '../lib/match'
+import { reviewRows } from '../lib/meaning'
 import { transcribe } from '../lib/stt'
 
 type Props = { list: Checklist; onDone: (rows: Row[]) => void; last?: string }
@@ -85,8 +86,12 @@ export function Arrange({ list, onDone, last = 'Check my order' }: Props) {
 export function Write({ list, onDone, last = 'Check my answers' }: Props) {
   const [text, setText] = useState<string[][]>(() => list.sections.map((s) => s.items.map(() => '')))
   const form = useRef<HTMLFormElement>(null)
-  const submit = () =>
-    onDone(list.sections.flatMap((s, si) => rowsOf(s.title, s.items, markWritten(text[si], s.items), text[si])))
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    if (busy) return
+    setBusy(true)
+    onDone(await reviewRows(list.sections.flatMap((s, si) => rowsOf(s.title, s.items, markWritten(text[si], s.items), text[si]))))
+  }
   return (
     <form
       ref={form} className="write"
@@ -115,7 +120,7 @@ export function Write({ list, onDone, last = 'Check my answers' }: Props) {
           ))}
         </fieldset>
       ))}
-      <button type="button" className="primary" onClick={submit}>{last}</button>
+      <button type="button" className="primary" disabled={busy} onClick={submit}>{busy ? 'Checking…' : last}</button>
     </form>
   )
 }
@@ -222,11 +227,11 @@ export function Review({ rows }: { rows: Row[] }) {
       {rows.map((r, i) => (
         <li key={i}>
           {r.section && r.section !== rows[i - 1]?.section && <h3 className="branch">{r.section}</h3>}
-          <div className={'mark ' + r.verdict}>
-            <span className="num" aria-label={r.verdict}>{r.verdict === 'correct' ? '✓' : r.verdict === 'partial' ? '½' : '✕'}</span>
+          <div className={'mark ' + (r.byMeaning ? 'meaning' : r.verdict)}>
+            <span className="num" aria-label={r.verdict}>{r.byMeaning ? '≈' : r.verdict === 'correct' ? '✓' : r.verdict === 'partial' ? '½' : '✕'}</span>
             <div>
               <Line item={r.expected} />
-              {r.verdict !== 'correct' && <p>{r.note}{r.given && <>. You gave: <q>{r.given}</q></>}</p>}
+              {(r.verdict !== 'correct' || r.byMeaning) && <p>{r.note}{r.given && <>. You gave: <q>{r.given}</q></>}</p>}
             </div>
           </div>
         </li>
