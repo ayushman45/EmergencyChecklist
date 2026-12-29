@@ -80,6 +80,7 @@ export function tokenize(raw: string, spoken = false): string[] {
   let t = raw.toLowerCase().replace(/[’`]/g, "'")
   if (spoken) for (const [re, to] of HEARD) t = t.replace(re, to)
   t = t
+    .replace(/\bshut[\s-]+(it )?down\b/g, 'shutdown')
     .replace(/^\s*(\d{1,2}|[a-h])\s*[.)]\s+/, '') // "1. thrust lever"
     .replace(/(\d),(\d{3})\b/g, '$1$2')
     .replace(/(\d+)\s*k\b/g, '$1000')
@@ -121,7 +122,7 @@ const OPPOSITE: Record<string, string[]> = {
   asap: ['practical'], idle: ['full', 'max', 'forward'], forward: ['idle', 'reduce'], full: ['idle', 'reduce'],
   max: ['idle', 'reduce'], retract: ['extend', 'down'], cold: ['hot'], unlatch: ['latch', 'close'],
   arm: ['disarm', 'off'], steady: ['extinguished'], extinguished: ['steady'], apply: ['release'], stable: ['unstable'],
-  pull: ['push'], below: ['above', 'over', 'exceed', 'minimum'], activate: ['deactivate'], check: ['ignore'], normal: ['abnormal'],
+  pull: ['push', 'reset'], hold: ['release'], below: ['above', 'over', 'exceed', 'minimum'], activate: ['deactivate'], check: ['ignore'], normal: ['abnormal'],
 }
 const REFUSAL = new Set(['not', 'dont', 'don', 'never', 'ignore'])
 
@@ -178,6 +179,9 @@ function speedsSwapped(tokens: string[]): boolean {
 // Matter even when the marked key word is a number, as in "below 100" or "reduce 55-75%".
 const DIRECTION = ['below', 'reduce', 'increase']
 
+// Naming one of these when the card does not means a different control or gauge.
+const COMPONENTS = ['pump', 'pressure', 'coolant', 'oil', 'fuel', 'standby', 'prepare']
+
 export function markTokens(tokens: string[], item: Item): Mark {
   if (!tokens.length) return mark('wrong', 'No answer')
   const c = compile(item)
@@ -191,6 +195,9 @@ export function markTokens(tokens: string[], item: Item): Mark {
   if (c.orderedOffOn && tokens.indexOf('off') > tokens.lastIndexOf('on')) actionOk = false
   if (c.flapSpeeds && speedsSwapped(tokens)) return mark('wrong', 'Flap speeds swapped')
 
+  // "Engine parameters" covers any gauge, so naming one there is only extra detail.
+  const other = !c.own.has('parameter') && COMPONENTS.some((w) => tokens.includes(w) && !c.own.has(w))
+  if (nameOk && other) return mark('wrong', 'Different item')
   if (nameOk && clash) return mark('wrong', 'Wrong action')
   if (nameOk && actionOk) return mark('correct')
   if (nameOk) return mark('partial', actionHits ? 'Action incomplete' : 'Action missing or different')

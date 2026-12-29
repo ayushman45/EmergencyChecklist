@@ -250,6 +250,7 @@ function Test({ list, kind }: { list: Checklist; kind: 'arrange' | 'write' }) {
     <Page title={list.title} back="">
       <Score pct={pct} note={pct === 100 ? 'All correct' : pct >= PASS ? 'Passed. Look over the misses.' : `Not yet. ${PASS}% passes.`} />
       <div className="card"><Review rows={rows} /></div>
+      {kind === 'write' && pct < 100 && <AiNote rows={rows} />}
       {pct >= PASS && (kind === 'arrange'
         ? <button className="primary" onClick={() => go('test/write/' + list.id)}>Test 2: write</button>
         : after && <button className="primary" onClick={() => go('learn/' + after.id)}>Next: {after.title}</button>)}
@@ -257,6 +258,14 @@ function Test({ list, kind }: { list: Checklist; kind: 'arrange' | 'write' }) {
       {pct < PASS && <button className="secondary" onClick={() => go('learn/' + list.id)}>Study it again</button>}
     </Page>
   )
+}
+
+/** Says plainly whether the AI had a part in this result. */
+function AiNote({ rows }: { rows: Row[] }) {
+  const m = useMeaning()
+  const helped = rows.filter((r) => r.byMeaning).length
+  if (m.state === 'ready') return <p className="hint">AI marking is on. {helped ? `It accepted ${helped} of these, marked ≈.` : 'It did not accept any of the misses.'}</p>
+  return <p className="hint">AI marking is off, so this used the stored words only. You can install it in Settings on the home screen.</p>
 }
 
 const ABOUT: Record<Kind, string> = {

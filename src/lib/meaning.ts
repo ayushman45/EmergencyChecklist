@@ -86,7 +86,7 @@ export async function installMeaning() {
   }
 }
 
-const FINAL = /^(Wrong action|Flap speeds swapped|Right item, wrong place)/
+const FINAL = /^(Wrong action|Different item|Flap speeds swapped|Right item, wrong place)/
 
 /** Lets the model turn misses into passes. Falls back to the key-word marks if it is not ready. */
 export async function reviewRows(rows: Row[]): Promise<Row[]> {
