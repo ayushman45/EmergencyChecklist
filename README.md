@@ -14,7 +14,7 @@ An installable, offline web app for learning the PA-28-181 Archer III emergency 
 - **Step order**: steps that may swap are listed in `src/lib/order.ts` with the reason and the basis for each.
   Settings can switch tests to the exact card order.
 - **Full mocks**: random emergencies, timed, no marks until the end. Separate Arrange, Written and Voice (beta) mocks.
-- **Voice beta**: Whisper speech to text running on the phone. Download the model once, then it works offline.
+- **Voice beta**, in the full mock and in every single emergency: Whisper speech to text running on the phone. Download the model once, then it works offline.
 
 Progress is stored on the device only.
 

@@ -122,9 +122,10 @@ details .review { border-top: 1px solid var(--rule); } details .link { margin-le
 .offer { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; display: grid; gap: 10px; }
 .offer h2 { margin: 0; font-size: 17px; } .offer .row { gap: 8px; } .offer .row > * { flex: 1; }
 .settings { display: grid; gap: 14px; } .settings h2 { margin-bottom: 0; } .settings h3 { font-size: 16px; } .settings .link { padding-left: 0; }
-.skip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .skip h2 { grid-column: 1 / -1; margin: 0; }
+.skip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .skip h2 { grid-column: 1 / -1; margin: 0; }
 .skip small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
 .lists > li { padding: 12px; } .lists h3 { font-size: 16px; font-weight: 400; margin-bottom: 8px; } .lists h3 a { display: block; }
-.jump { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.jump a { min-height: 44px; display: grid; place-items: center; border: 1.5px solid var(--soft); border-radius: 5px; font-size: 14px; background: var(--card); }
+.jump { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.jump a { min-height: 44px; display: grid; place-items: center; border: 1.5px solid var(--soft); border-radius: 5px; font-size: 14px; line-height: 1.2; padding: 4px 2px; text-align: center; background: var(--card); }
 .jump a.ok { border-color: var(--good); color: var(--good); font-weight: 700; }
+.skip .secondary { padding: 12px 4px; }

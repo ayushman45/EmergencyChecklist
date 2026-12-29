@@ -70,6 +70,7 @@ function Home() {
                     <a href={'#/learn/' + c.id} className={s.learned.includes(c.id) ? 'ok' : ''}>Learn{s.learned.includes(c.id) && ' ✓'}</a>
                     <a href={'#/test/arrange/' + c.id} className={(b.arrange ?? 0) >= PASS ? 'ok' : ''}>Arrange{b.arrange !== undefined && ` ${b.arrange}%`}</a>
                     <a href={'#/test/write/' + c.id} className={(b.write ?? 0) >= PASS ? 'ok' : ''}>Write{b.write !== undefined && ` ${b.write}%`}</a>
+                    <a href={'#/test/speak/' + c.id} className={(b.speak ?? 0) >= PASS ? 'ok' : ''}>Speak{b.speak !== undefined && ` ${b.speak}%`}</a>
                   </nav>
                 </li>
               )
@@ -181,6 +182,7 @@ function Learn({ list }: { list: Checklist }) {
             <h2>Skip to a test</h2>
             <a className="secondary" href={`#/test/arrange/${list.id}`}>Arrange{best.arrange !== undefined && <small>Best {best.arrange}%</small>}</a>
             <a className="secondary" href={`#/test/write/${list.id}`}>Write{best.write !== undefined && <small>Best {best.write}%</small>}</a>
+            <a className="secondary" href={`#/test/speak/${list.id}`}>Speak<small>{best.speak !== undefined ? `Best ${best.speak}%` : 'Beta'}</small></a>
           </nav>
         </div>
       ) : (
@@ -188,6 +190,7 @@ function Learn({ list }: { list: Checklist }) {
           <Card list={list} />
           <a className="primary" href={`#/test/arrange/${list.id}`}>Test 1: arrange{best.arrange !== undefined && ` (best ${best.arrange}%)`}</a>
           <a className="primary" href={`#/test/write/${list.id}`}>Test 2: write{best.write !== undefined && ` (best ${best.write}%)`}</a>
+          <a className="secondary" href={`#/test/speak/${list.id}`}>Speak it, beta{best.speak !== undefined && ` (best ${best.speak}%)`}</a>
           <button className="link" onClick={() => setN(0)}>Go through it again</button>
         </>
       )}
@@ -234,13 +237,24 @@ const Score = ({ pct, note }: { pct: number; note: string }) => (
   <div className={'score ' + (pct >= PASS ? 'pass' : 'fail')} role="status"><strong>{pct}%</strong><span>{note}</span></div>
 )
 
-function Test({ list, kind }: { list: Checklist; kind: 'arrange' | 'write' }) {
+const STEP: Record<Kind, string> = { arrange: 'Test 1', write: 'Test 2', speak: 'Voice beta' }
+
+function Test({ list, kind }: { list: Checklist; kind: Kind }) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [run, setRun] = useState(0)
+  const [voice, setVoice] = useState(false)
   const T = TESTS[kind]
+  // Voice needs its model first; the test starts by itself once that is ready.
+  if (kind === 'speak' && !voice)
+    return (
+      <Page title={list.title} back={'learn/' + list.id} right={<span>{STEP[kind]}</span>}>
+        <p>Say this checklist from memory. Your phone turns speech into text by itself.</p>
+        <VoiceSetup onReady={setVoice} />
+      </Page>
+    )
   if (!rows)
     return (
-      <Page title={list.title} back={'learn/' + list.id} right={<span>Test {kind === 'arrange' ? 1 : 2}</span>}>
+      <Page title={list.title} back={'learn/' + list.id} right={<span>{STEP[kind]}</span>}>
         <T key={run} list={list} onDone={(r) => { saveScore(list.id, kind, percent(r)); setRows(r); scrollTo(0, 0) }} />
       </Page>
     )
@@ -403,7 +417,7 @@ export default function App() {
   const [view, a, b] = useRoute()
   const list = byId(view === 'learn' ? a : b)
   if (view === 'learn' && list) return <Learn key={a} list={list} />
-  if (view === 'test' && list && (a === 'arrange' || a === 'write')) return <Test key={a + b} list={list} kind={a} />
+  if (view === 'test' && list && a in TESTS) return <Test key={a + b} list={list} kind={a as Kind} />
   if (view === 'mock' && a in TESTS) return <Mock key={a} kind={a as Kind} />
   return <Home />
 }
