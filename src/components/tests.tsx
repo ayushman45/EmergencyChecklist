@@ -85,55 +85,34 @@ export function Arrange({ list, onDone, last = 'Check my order' }: Props) {
 }
 
 /**
- * Hold a row to move it, or drag it by its handle. Rows stay put on screen and their contents move,
- * so the finger always stays on the row it started from.
+ * Drag a row by its side button. Rows stay put on screen and their contents move, so the finger
+ * always stays on the button it started from.
  */
 function useRowDrag(move: (section: number, from: number, to: number) => void) {
   const [held, setHeld] = useState<string | null>(null)
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
-  const press = (e: Press<HTMLElement>, section: number, index: number, now: boolean) => {
+  const press = (e: Press<HTMLElement>, section: number, index: number) => {
     if (e.button || stop.current) return
-    const field = e.target as HTMLInputElement
-    // Holding text you are editing should still select it.
-    if (!now && field === document.activeElement && field.value) return
     const rows = [...e.currentTarget.closest('fieldset')!.querySelectorAll<HTMLElement>('.slot')]
-    const startX = e.clientX
-    const startY = e.clientY
     let at = index
-    let active = false
-    const begin = () => {
-      active = true
-      setHeld(`${section}-${at}`)
-      navigator.vibrate?.(15)
-    }
-    const timer = setTimeout(begin, now ? 0 : 380)
+    setHeld(`${section}-${at}`)
+    navigator.vibrate?.(15)
     const onMove = (m: PointerEvent) => {
-      if (!active) {
-        // A moving finger is scrolling, not holding.
-        if (!now && Math.hypot(m.clientX - startX, m.clientY - startY) > 9) finish()
-        return
-      }
-      const tray = innerHeight - 70
       if (m.clientY < 90) scrollBy(0, -10)
-      else if (m.clientY > tray) scrollBy(0, 10)
+      else if (m.clientY > innerHeight - 70) scrollBy(0, 10)
       const to = rows.findIndex((r) => m.clientY < r.getBoundingClientRect().bottom)
       const target = to < 0 ? rows.length - 1 : to
-      if (target !== at) {
-        move(section, at, target)
-        at = target
-        setHeld(`${section}-${at}`)
-      }
+      if (target === at) return
+      move(section, at, target)
+      at = target
+      setHeld(`${section}-${at}`)
     }
-    const noScroll = (t: TouchEvent) => { if (active && t.cancelable) t.preventDefault() }
     const noMenu = (c: Event) => c.preventDefault()
     const finish = () => {
-      clearTimeout(timer)
       removeEventListener('pointermove', onMove)
       removeEventListener('pointerup', finish)
       removeEventListener('pointercancel', finish)
-      removeEventListener('touchmove', noScroll)
-      removeEventListener('touchend', noScroll)
       removeEventListener('contextmenu', noMenu)
       stop.current = null
       setHeld(null)
@@ -142,8 +121,6 @@ function useRowDrag(move: (section: number, from: number, to: number) => void) {
     addEventListener('pointermove', onMove)
     addEventListener('pointerup', finish)
     addEventListener('pointercancel', finish)
-    addEventListener('touchmove', noScroll, { passive: false })
-    addEventListener('touchend', noScroll, { passive: false })
     addEventListener('contextmenu', noMenu)
   }
   return { held, press }
@@ -181,12 +158,12 @@ export function Write({ list, onDone, last = 'Check my answers' }: Props) {
       }}
     >
       <p className="hint">Key words are enough, like “fuel selector closed”. Spelling slips are fine.</p>
-      <p className="hint">Forgot a step? Hold an empty row and drag it up to make space.</p>
+      <p className="hint">Forgot a step? Drag an empty row up by its side button to make space.</p>
       {list.sections.map((s, si) => (
         <fieldset key={si}>
           {s.title && <legend className="branch">{s.title}</legend>}
           {s.items.map((item, i) => (
-            <div key={i} className={'slot' + (held === `${si}-${i}` ? ' held' : '')} onPointerDown={(e) => press(e, si, i, false)}>
+            <div key={i} className={'slot' + (held === `${si}-${i}` ? ' held' : '')}>
               <span className="num">{item.label}</span>
               <input
                 value={text[si][i]} aria-label={`${s.title} item ${item.label}`}
@@ -196,7 +173,7 @@ export function Write({ list, onDone, last = 'Check my answers' }: Props) {
               {s.items.length > 1 && (
                 <button
                   type="button" className="grip" aria-label={`Move item ${item.label}. Use the up and down arrow keys.`}
-                  onPointerDown={(e) => { e.stopPropagation(); press(e, si, i, true) }}
+                  onPointerDown={(e) => press(e, si, i)}
                   onKeyDown={(e) => {
                     const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
                     if (!by) return

@@ -7,6 +7,7 @@ type Status = { state: 'off' | 'loading' | 'ready'; mb: number; error?: string }
 let status: Status = { state: 'off', mb: 0 }
 const listeners = new Set<() => void>()
 const setStatus = (s: Status) => { status = s; listeners.forEach((f) => f()) }
+export const isMeaningLoading = () => status.state === 'loading'
 export const useMeaning = () =>
   useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f) }, () => status)
 

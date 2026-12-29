@@ -57,23 +57,20 @@ function Home() {
           <a href="#/mock/speak">Voice <small>beta</small></a>
         </nav>
       </section>
-      <p className="hint">The three boxes fill in as you study a checklist, pass Arrange and pass Write.</p>
       {groups.map((g) => (
         <section key={g}>
           <h2>{g}</h2>
-          <ul className="card">
+          <ul className="card lists">
             {CHECKLISTS.filter((c) => c.group === g).map((c) => {
               const b = s.best[c.id] ?? {}
               return (
                 <li key={c.id}>
-                  <a href={'#/learn/' + c.id}>
-                    <span>{c.title}</span>
-                    <span className="steps" aria-label={`Learned: ${s.learned.includes(c.id) ? 'yes' : 'no'}, arrange ${b.arrange ?? 0}%, write ${b.write ?? 0}%`}>
-                      <i className={s.learned.includes(c.id) ? 'ok' : ''} />
-                      <i className={(b.arrange ?? 0) >= PASS ? 'ok' : ''} />
-                      <i className={(b.write ?? 0) >= PASS ? 'ok' : ''} />
-                    </span>
-                  </a>
+                  <h3><a href={'#/learn/' + c.id}>{c.title}</a></h3>
+                  <nav className="jump" aria-label={c.title}>
+                    <a href={'#/learn/' + c.id} className={s.learned.includes(c.id) ? 'ok' : ''}>Learn{s.learned.includes(c.id) && ' ✓'}</a>
+                    <a href={'#/test/arrange/' + c.id} className={(b.arrange ?? 0) >= PASS ? 'ok' : ''}>Arrange{b.arrange !== undefined && ` ${b.arrange}%`}</a>
+                    <a href={'#/test/write/' + c.id} className={(b.write ?? 0) >= PASS ? 'ok' : ''}>Write{b.write !== undefined && ` ${b.write}%`}</a>
+                  </nav>
                 </li>
               )
             })}
@@ -128,6 +125,7 @@ function Settings() {
           <button className="link" onClick={installMeaning}>Install (up to 37 MB)</button>
         </>}
       </div>
+      <p className="hint">App version: {new Date(__BUILT__).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
     </section>
   )
 }

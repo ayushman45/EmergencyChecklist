@@ -10,6 +10,7 @@ for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) c
 
 export default defineConfig({
   base: './',
+  define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
   resolve: {
     // Plain CPU build: about half the size of the default WebGPU one.
     alias: { 'onnxruntime-web/webgpu': 'onnxruntime-web/wasm' },
@@ -33,6 +34,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Without these a new version waits until every tab of the app is closed.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // The voice engine is only stored once someone installs voice.
         globIgnores: ['ort/**', '**/ort-wasm*'],
