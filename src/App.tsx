@@ -34,18 +34,79 @@ function Page({ title, back, right, children }: { title: string; back?: string; 
   )
 }
 
+/** One short line on where someone is with a checklist. Arrange and Write complete it; Speak is extra. */
+function progress(s: ReturnType<typeof useStore>, c: Checklist) {
+  const b = s.best[c.id] ?? {}
+  if (isDone(s, c.id)) return 'Done'
+  const tried = TEST_LIST.filter((t) => b[t.kind] !== undefined).map((t) => `${t.name} ${b[t.kind]}%`)
+  if (tried.length) return tried.join(', ')
+  return s.learned.includes(c.id) ? 'Learned, not tested yet' : `${itemCount(c)} items`
+}
+
+const TEST_LIST: { kind: Kind; name: string; about: string; beta?: boolean }[] = [
+  { kind: 'arrange', name: 'Arrange order', about: 'Put the items in order' },
+  { kind: 'write', name: 'Write', about: 'Type each item from memory' },
+  { kind: 'speak', name: 'Speak', about: 'Say the items aloud', beta: true },
+]
+
+function Tests({ list }: { list: Checklist }) {
+  const best = useStore().best[list.id] ?? {}
+  return (
+    <ul className="card">
+      {TEST_LIST.map((t) => {
+        const pct = best[t.kind]
+        return (
+          <li key={t.kind}>
+            <a className="entry" href={`#/test/${t.kind}/${list.id}`}>
+              <span><strong>{t.name}{t.beta && <em>beta</em>}</strong><small>{t.about}</small></span>
+              {pct !== undefined && <b className={pct >= PASS ? 'good' : 'bad'}>{pct}%</b>}
+              <i aria-hidden="true">›</i>
+            </a>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** The page for one emergency: learn it, or go straight to a test. */
+function Open({ list }: { list: Checklist }) {
+  const learned = useStore().learned.includes(list.id)
+  return (
+    <Page title={list.title} back="">
+      <section className="learn-block">
+        <h2>Learn</h2>
+        <p>{itemCount(list)} items, one at a time.{learned && ' You have been through this one.'}</p>
+        <a className="primary" href={'#/learn/' + list.id}>{learned ? 'Learn again' : 'Start learning'}</a>
+        <a className="secondary" href={'#/card/' + list.id}>See the full checklist</a>
+      </section>
+      <section>
+        <h2>Skip to a test</h2>
+        <Tests list={list} />
+      </section>
+    </Page>
+  )
+}
+
+const FullCard = ({ list }: { list: Checklist }) => (
+  <Page title={list.title} back={'open/' + list.id}>
+    <Card list={list} />
+    <section><h2>Test yourself</h2><Tests list={list} /></section>
+  </Page>
+)
+
 function Home() {
   const s = useStore()
   const done = CHECKLISTS.filter((c) => isDone(s, c.id)).length
   const next = CHECKLISTS.find((c) => !isDone(s, c.id))
   const groups = [...new Set(CHECKLISTS.map((c) => c.group))]
   return (
-    <Page title="Archer Drill" right={<span className="mono">{done}/{CHECKLISTS.length}</span>}>
+    <Page title="Archer Drill" right={<span>{done} of {CHECKLISTS.length} done</span>}>
       <InstallHint />
       <SmartOffer />
       {next && (
-        <a className="up-next" href={'#/learn/' + next.id}>
-          <span>{done ? 'Next checklist' : 'Start here'}</span>
+        <a className="up-next" href={'#/open/' + next.id}>
+          <span>{s.learned.includes(next.id) || s.best[next.id] ? 'Continue' : done ? 'Next' : 'Start here'}</span>
           <strong>{next.title}</strong>
         </a>
       )}
@@ -60,18 +121,15 @@ function Home() {
       {groups.map((g) => (
         <section key={g}>
           <h2>{g}</h2>
-          <ul className="card lists">
+          <ul className="card">
             {CHECKLISTS.filter((c) => c.group === g).map((c) => {
-              const b = s.best[c.id] ?? {}
+              const done = isDone(s, c.id)
               return (
                 <li key={c.id}>
-                  <h3><a href={'#/learn/' + c.id}>{c.title}</a></h3>
-                  <nav className="jump" aria-label={c.title}>
-                    <a href={'#/learn/' + c.id} className={s.learned.includes(c.id) ? 'ok' : ''}>Learn{s.learned.includes(c.id) && ' ✓'}</a>
-                    <a href={'#/test/arrange/' + c.id} className={(b.arrange ?? 0) >= PASS ? 'ok' : ''}>Arrange{b.arrange !== undefined && ` ${b.arrange}%`}</a>
-                    <a href={'#/test/write/' + c.id} className={(b.write ?? 0) >= PASS ? 'ok' : ''}>Write{b.write !== undefined && ` ${b.write}%`}</a>
-                    <a href={'#/test/speak/' + c.id} className={(b.speak ?? 0) >= PASS ? 'ok' : ''}>Speak{b.speak !== undefined && ` ${b.speak}%`}</a>
-                  </nav>
+                  <a className="entry" href={'#/open/' + c.id}>
+                    <span><strong>{c.title}</strong><small className={done ? 'good' : ''}>{progress(s, c)}</small></span>
+                    <i aria-hidden="true">{done ? '✓' : '›'}</i>
+                  </a>
                 </li>
               )
             })}
@@ -153,14 +211,12 @@ function Learn({ list }: { list: Checklist }) {
   const items = useMemo(() => list.sections.flatMap((s) => s.items.map((item) => ({ item, section: s.title }))), [list])
   const [n, setN] = useState(0)
   const [shown, setShown] = useState(false)
-  const s = useStore()
-  const best = s.best[list.id] ?? {}
   const finished = n >= items.length
   useEffect(() => { if (finished) markLearned(list.id) }, [finished, list.id])
   const cur = items[n]
   const advance = () => { setShown(false); setN(n + 1) }
   return (
-    <Page title={list.title} back="" right={!finished && <span className="mono">{n + 1}/{items.length}</span>}>
+    <Page title={list.title} back={'open/' + list.id} right={!finished && <span className="mono">{n + 1}/{items.length}</span>}>
       {!finished ? (
         <div className="flash">
           <div className="face">
@@ -176,21 +232,13 @@ function Learn({ list }: { list: Checklist }) {
           </button>
           <div className="row">
             <button className="link" disabled={!n} onClick={() => { setShown(false); setN(n - 1) }}>Previous</button>
-            <button className="link" onClick={() => setN(items.length)}>Full checklist</button>
+            <button className="link" onClick={() => setN(items.length)}>Skip to the end</button>
           </div>
-          <nav className="skip" aria-label="Skip to a test">
-            <h2>Skip to a test</h2>
-            <a className="secondary" href={`#/test/arrange/${list.id}`}>Arrange{best.arrange !== undefined && <small>Best {best.arrange}%</small>}</a>
-            <a className="secondary" href={`#/test/write/${list.id}`}>Write{best.write !== undefined && <small>Best {best.write}%</small>}</a>
-            <a className="secondary" href={`#/test/speak/${list.id}`}>Speak<small>{best.speak !== undefined ? `Best ${best.speak}%` : 'Beta'}</small></a>
-          </nav>
         </div>
       ) : (
         <>
           <Card list={list} />
-          <a className="primary" href={`#/test/arrange/${list.id}`}>Test 1: arrange{best.arrange !== undefined && ` (best ${best.arrange}%)`}</a>
-          <a className="primary" href={`#/test/write/${list.id}`}>Test 2: write{best.write !== undefined && ` (best ${best.write}%)`}</a>
-          <a className="secondary" href={`#/test/speak/${list.id}`}>Speak it, beta{best.speak !== undefined && ` (best ${best.speak}%)`}</a>
+          <section><h2>Test yourself</h2><Tests list={list} /></section>
           <button className="link" onClick={() => setN(0)}>Go through it again</button>
         </>
       )}
@@ -237,7 +285,7 @@ const Score = ({ pct, note }: { pct: number; note: string }) => (
   <div className={'score ' + (pct >= PASS ? 'pass' : 'fail')} role="status"><strong>{pct}%</strong><span>{note}</span></div>
 )
 
-const STEP: Record<Kind, string> = { arrange: 'Test 1', write: 'Test 2', speak: 'Voice beta' }
+const STEP: Record<Kind, string> = { arrange: 'Arrange order', write: 'Write', speak: 'Speak, beta' }
 
 function Test({ list, kind }: { list: Checklist; kind: Kind }) {
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -247,27 +295,27 @@ function Test({ list, kind }: { list: Checklist; kind: Kind }) {
   // Voice needs its model first; the test starts by itself once that is ready.
   if (kind === 'speak' && !voice)
     return (
-      <Page title={list.title} back={'learn/' + list.id} right={<span>{STEP[kind]}</span>}>
+      <Page title={list.title} back={'open/' + list.id} right={<span>{STEP[kind]}</span>}>
         <p>Say this checklist from memory. Your phone turns speech into text by itself.</p>
         <VoiceSetup onReady={setVoice} />
       </Page>
     )
   if (!rows)
     return (
-      <Page title={list.title} back={'learn/' + list.id} right={<span>{STEP[kind]}</span>}>
+      <Page title={list.title} back={'open/' + list.id} right={<span>{STEP[kind]}</span>}>
         <T key={run} list={list} onDone={(r) => { saveScore(list.id, kind, percent(r)); setRows(r); scrollTo(0, 0) }} />
       </Page>
     )
   const pct = percent(rows)
   const after = CHECKLISTS[CHECKLISTS.indexOf(list) + 1]
   return (
-    <Page title={list.title} back="">
+    <Page title={list.title} back={'open/' + list.id}>
       <Score pct={pct} note={pct === 100 ? 'All correct' : pct >= PASS ? 'Passed. Look over the misses.' : `Not yet. ${PASS}% passes.`} />
       <div className="card"><Review rows={rows} /></div>
       {kind === 'write' && pct < 100 && <AiNote rows={rows} />}
       {pct >= PASS && (kind === 'arrange'
-        ? <button className="primary" onClick={() => go('test/write/' + list.id)}>Test 2: write</button>
-        : after && <button className="primary" onClick={() => go('learn/' + after.id)}>Next: {after.title}</button>)}
+        ? <button className="primary" onClick={() => go('test/write/' + list.id)}>Next test: write</button>
+        : after && <button className="primary" onClick={() => go('open/' + after.id)}>Next: {after.title}</button>)}
       <button className={pct >= PASS ? 'secondary' : 'primary'} onClick={() => { setRows(null); setRun(run + 1); scrollTo(0, 0) }}>Try again</button>
       {pct < PASS && <button className="secondary" onClick={() => go('learn/' + list.id)}>Study it again</button>}
     </Page>
@@ -415,7 +463,9 @@ function VoiceSetup({ onReady }: { onReady: (ok: boolean) => void }) {
 
 export default function App() {
   const [view, a, b] = useRoute()
-  const list = byId(view === 'learn' ? a : b)
+  const list = byId(view === 'test' ? b : a)
+  if (view === 'open' && list) return <Open key={a} list={list} />
+  if (view === 'card' && list) return <FullCard key={a} list={list} />
   if (view === 'learn' && list) return <Learn key={a} list={list} />
   if (view === 'test' && list && a in TESTS) return <Test key={a + b} list={list} kind={a as Kind} />
   if (view === 'mock' && a in TESTS) return <Mock key={a} kind={a as Kind} />
