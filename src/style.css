@@ -65,6 +65,12 @@ h2 { font-size: 15px; margin: 10px 0 8px; }
 .line b { max-width: 55%; text-align: right; }
 .num { font-family: 'B612 Mono', monospace; color: var(--soft); width: 18px; flex: none; }
 .read li { display: flex; gap: 8px; padding: 10px 12px; }
+.read li > div { flex: 1; min-width: 0; }
+.read li.any { position: relative; }
+.read li.any::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--amber); }
+.read li.any.end::before { bottom: 8px; }
+.read li p { font-size: 14px; color: var(--soft); margin-top: 4px; }
+.caution { border: 2px solid var(--amber); border-radius: 6px; padding: 12px; }
 
 .flash { display: grid; gap: 12px; }
 .face { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; min-height: 46dvh; padding: 4px 8px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -81,6 +87,12 @@ h2 { font-size: 15px; margin: 10px 0 8px; }
 .slots .branch, .write .branch { padding: 10px 0 6px; }
 .write .slot + .slot { margin-top: 6px; }
 .slot > button, .hole, .slot input { flex: 1; min-width: 0; min-height: 46px; border-radius: 5px; padding: 8px 12px; border: 1px solid var(--rule); background: var(--card); }
+.slot { -webkit-touch-callout: none; }
+.slot > .grip { flex: none; width: 44px; padding: 0; border: 0; background: none; display: grid; align-content: center; justify-items: center; gap: 4px; touch-action: none; cursor: grab; }
+.grip i { width: 18px; height: 2px; background: var(--soft); }
+.write .slot { user-select: none; }
+.write .slot input { user-select: text; }
+.slot.held input { border: 2px solid var(--amber); box-shadow: 0 6px 16px rgb(0 0 0 / .3); transform: scale(1.02); }
 .hole { border-style: dashed; background: none; color: var(--soft); font-size: 14px; display: flex; align-items: center; }
 .next .hole { border: 2px solid var(--amber); color: var(--ink); }
 .tray { position: sticky; bottom: 0; background: var(--bg); border-top: 2px solid var(--ink); margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
@@ -112,3 +124,6 @@ details .review { border-top: 1px solid var(--rule); } details .link { margin-le
 .mic { min-height: 120px; font-size: 22px; } .mic.on { background: var(--card); color: var(--title); border-color: currentColor; }
 .heard { display: grid; gap: 6px; font-size: 14px; color: var(--soft); }
 .heard textarea { font: inherit; font-size: 16px; color: var(--ink); background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 12px; resize: vertical; }
+.offer { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; display: grid; gap: 10px; }
+.offer h2 { margin: 0; font-size: 17px; } .offer .row { gap: 8px; } .offer .row > * { flex: 1; }
+.settings { display: grid; gap: 14px; } .settings h2 { margin-bottom: 0; } .settings h3 { font-size: 16px; } .settings .link { padding-left: 0; }

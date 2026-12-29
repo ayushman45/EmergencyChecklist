@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CHECKLISTS, byId, itemCount, type Checklist } from './lib/checklists'
 import { percent, type Row } from './lib/match'
-import { PASS, isDone, markLearned, saveMock, saveScore, useStore, type Kind } from './lib/store'
+import { PASS, isDone, markLearned, saveMock, saveScore, setExactOrder, useStore, type Kind } from './lib/store'
 import { MODELS, installedModel, loadModel, removeModel } from './lib/stt'
-import { startMeaning, useMeaning } from './lib/meaning'
+import { decline, installMeaning, removeMeaning, useMeaning, wasDeclined } from './lib/meaning'
+import { ORDER, swapsIn } from './lib/order'
 import { Line, Review, TESTS, shuffle } from './components/tests'
 
 const read = () => location.hash.replace(/^#\/?/, '').split('/')
@@ -41,6 +42,7 @@ function Home() {
   return (
     <Page title="Archer Drill" right={<span className="mono">{done}/{CHECKLISTS.length}</span>}>
       <InstallHint />
+      <SmartOffer />
       {next && (
         <a className="up-next" href={'#/learn/' + next.id}>
           <span>{done ? 'Next checklist' : 'Start here'}</span>
@@ -78,7 +80,7 @@ function Home() {
           </ul>
         </section>
       ))}
-      <MeaningStatus />
+      <Settings />
       <p className="legal">
         Study aid only. PA-28-181 Archer III card, Issue 01 Rev 00, 01 June 2024. In the aircraft, use your current approved checklist.
       </p>
@@ -86,15 +88,47 @@ function Home() {
   )
 }
 
-function MeaningStatus() {
+/** Asked once on the home screen. After "Not now" it lives in Settings. */
+function SmartOffer() {
   const m = useMeaning()
-  if (m.state === 'ready') return <p className="hint">Smart marking is on. It works offline.</p>
-  if (m.state === 'loading') return <p className="hint" role="status">Setting up smart marking{m.mb > 0 && `: ${Math.round(m.mb)} of 23 MB`}. You can start studying now.</p>
+  if (m.state === 'ready' || wasDeclined()) return null
+  if (m.state === 'loading') return <p className="hint" role="status">{loadingText(m.mb)}</p>
   return (
-    <div className="hint" role="status">
-      Smart marking is not installed, so written tests use key words only.{' '}
-      <button className="link" onClick={() => startMeaning(true)}>Install (23 MB)</button>
-    </div>
+    <section className="offer">
+      <h2>Mark written answers better?</h2>
+      <p>Install a small AI model on this phone (up to 37 MB, once). It understands answers in your own words and works offline. Without it, answers are marked strictly on key words.</p>
+      {m.error && <p className="error" role="alert">{m.error}</p>}
+      <div className="row">
+        <button className="primary" onClick={installMeaning}>Install</button>
+        <button className="secondary" onClick={decline}>Not now</button>
+      </div>
+    </section>
+  )
+}
+const loadingText = (mb: number) => `Setting up the AI model${mb ? `: ${Math.round(mb)} of 23 MB` : ''}. You can keep studying.`
+
+function Settings() {
+  const { exactOrder } = useStore()
+  const m = useMeaning()
+  return (
+    <section className="settings">
+      <h2>Settings</h2>
+      <fieldset className="pick">
+        <legend>Step order in tests</legend>
+        <label><input type="radio" name="order" checked={!exactOrder} onChange={() => setExactOrder(false)} /><span>Flexible<small>Some steps can swap</small></span></label>
+        <label><input type="radio" name="order" checked={exactOrder} onChange={() => setExactOrder(true)} /><span>Exact<small>As printed on the card</small></span></label>
+      </fieldset>
+      <div className="ai">
+        <h3>AI marking</h3>
+        {m.state === 'ready' && <><p>On. Works offline.</p><button className="link" onClick={removeMeaning}>Remove from phone</button></>}
+        {m.state === 'loading' && <p role="status">{loadingText(m.mb)}</p>}
+        {m.state === 'off' && <>
+          <p>Off. Written answers are marked strictly on key words.</p>
+          {m.error && <p className="error">{m.error}</p>}
+          <button className="link" onClick={installMeaning}>Install (up to 37 MB)</button>
+        </>}
+      </div>
+    </section>
   )
 }
 
@@ -158,16 +192,40 @@ function Learn({ list }: { list: Checklist }) {
   )
 }
 
-const Card = ({ list }: { list: Checklist }) => (
-  <div className="card read">
-    {list.sections.map((s, i) => (
-      <div key={i}>
-        {s.title && <h3 className="branch">{s.title}</h3>}
-        <ol>{s.items.map((item, j) => <li key={j}><span className="num">{item.label}</span><Line item={item} /></li>)}</ol>
+/** The full card, with the steps that may swap bracketed together. */
+function Card({ list }: { list: Checklist }) {
+  const info = ORDER[list.id]
+  return (
+    <>
+      <div className="card read">
+        {list.sections.map((s, i) => {
+          const swaps = swapsIn(list.id, i)
+          return (
+            <div key={i}>
+              {s.title && <h3 className="branch">{s.title}</h3>}
+              <ol>
+                {s.items.map((item, j) => {
+                  const g = swaps.find((x) => j >= x.from && j <= x.to)
+                  return (
+                    <li key={j} className={g ? (g.to === j ? 'any end' : 'any') : ''}>
+                      <span className="num">{item.label}</span>
+                      <div>
+                        <Line item={item} />
+                        {g?.to === j && <p>{s.items[g.from].label} to {item.label} can go in any order. {g.why}{g.basis === 'judgement' && ' This one is an AI judgement, so ask your instructor.'}</p>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </div>
+          )
+        })}
       </div>
-    ))}
-  </div>
-)
+      {info?.caution && <p className="caution"><b>Check this card.</b> {info.caution}</p>}
+      {info && <p className="hint"><b>Order to remember.</b> {info.fixed}</p>}
+    </>
+  )
+}
 
 const Score = ({ pct, note }: { pct: number; note: string }) => (
   <div className={'score ' + (pct >= PASS ? 'pass' : 'fail')} role="status"><strong>{pct}%</strong><span>{note}</span></div>

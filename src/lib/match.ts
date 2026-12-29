@@ -1,5 +1,6 @@
 // Marks a typed or spoken answer on its major words, not the exact sentence.
-import { CHECKLISTS, type Item } from './checklists'
+import { CHECKLISTS, itemText, type Item } from './checklists'
+import { orders, permutations, type Range } from './order'
 
 const SMALL: Record<string, number> = {
   zero: 0, one: 1, two: 2, three: 3, tree: 3, four: 4, five: 5, fife: 5, six: 6, seven: 7,
@@ -21,7 +22,7 @@ const CANON: Record<string, string> = {
   activated: 'activate', retracted: 'retract', unlatched: 'unlatch', pulled: 'pull', practicable: 'practical',
   maximum: 'max', immediate: 'immediately', armed: 'arm', extinguish: 'extinguished', extinguised: 'extinguished',
   continued: 'continue', stabilise: 'stabilize', stabilised: 'stabilize', stabilized: 'stabilize',
-  amp: 'ammeter', cb: 'breaker', stby: 'standby', lite: 'light', lights: 'lighting', respond: 'respond', responding: 'respond',
+  mast: 'master', mstr: 'master', amp: 'ammeter', cb: 'breaker', stby: 'standby', lite: 'light', lights: 'lighting', respond: 'respond', responding: 'respond',
   change: 'change', prop: 'propeller', prepared: 'prepare', land: 'land', tripped: 'trip', airspeed: 'speed',
   break: 'brake', firm: 'firmly', cool: 'cold', demister: 'defroster', defrost: 'defroster', defog: 'defroster',
   normally: 'normal', nor: 'normal', automatic: 'auto', sec: 'second', instrument: 'instrument', instmnt: 'instrument',
@@ -128,20 +129,23 @@ const REFUSAL = new Set(['not', 'dont', 'don', 'never', 'ignore'])
 const VOCAB = new Set<string>([...Object.keys(OPPOSITE), ...Object.values(OPPOSITE).flat(), ...Object.values(CANON)])
 for (const c of CHECKLISTS) for (const s of c.sections) for (const i of s.items) compile(i).own.forEach((w) => VOCAB.add(w))
 
+/** Edits between two words; swapping neighbours ("flpas") counts as one. */
 function distance(a: string, b: string): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i]
-    for (let j = 1; j <= b.length; j++)
-      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-    prev = row
-  }
-  return prev[b.length]
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+    }
+  return d[a.length][b.length]
 }
+const letters = (w: string) => [...w].sort().join('')
 
 const memo = new Map<string, boolean>()
 function same(typed: string, key: string): boolean {
   if (typed === key) return true
+  if (key.length === 4 && !VOCAB.has(typed) && letters(typed) === letters(key)) return distance(typed, key) === 1
   if (key.length < 5 || typed.length < 4 || /\d/.test(typed + key) || VOCAB.has(typed)) return false
   const k = typed + '>' + key
   let r = memo.get(k)
@@ -190,27 +194,78 @@ export function markTokens(tokens: string[], item: Item): Mark {
   if (nameOk && clash) return mark('wrong', 'Wrong action')
   if (nameOk && actionOk) return mark('correct')
   if (nameOk) return mark('partial', actionHits ? 'Action incomplete' : 'Action missing or different')
-  if (nameHits && actionOk) return mark('partial', 'Item name incomplete')
+  if (nameHits && actionOk && !clash) {
+    const missing = c.name.filter((g) => !hits(tokens, [g])).map((g) => g[0])
+    return mark('partial', `Missing: ${missing.join(', ')}`)
+  }
   return mark('wrong', 'Does not match')
 }
 
 export const markText = (text: string, item: Item) => markTokens(tokenize(text), item)
 
-export type Row = Mark & { byMeaning?: boolean } & { section: string; label: string; expected: Item; given: string }
+export type Row = Mark & { byMeaning?: boolean; swapped?: boolean } & { section: string; label: string; expected: Item; given: string }
 
-/** Written answers: one line per item. A right item on the wrong line gets half. */
-export function markWritten(answers: string[], items: Item[]): Mark[] {
+/** A mark plus the item it was given for, which can differ from the card's order where steps may swap. */
+export type Placed = Mark & { item: Item; swapped: boolean }
+
+/** Written answers: one line per item. A right item on the wrong line gets half, unless those steps may swap. */
+export function markWritten(answers: string[], items: Item[], ranges: Range[] = []): Placed[] {
+  const placed = [...items]
+  for (const [from, to] of ranges) {
+    const lines = answers.slice(from, to + 1)
+    let best = -1
+    // The card's order comes first, so it wins ties.
+    for (const p of permutations(items.slice(from, to + 1))) {
+      const total = p.reduce((n, item, i) => n + markText(lines[i], item).score, 0)
+      if (total > best) { best = total; placed.splice(from, p.length, ...p) }
+    }
+  }
   return answers.map((text, i) => {
-    const m = markText(text, items[i])
-    if (m.verdict === 'correct') return m
+    const item = placed[i]
+    const at = { item, swapped: item !== items[i] }
+    const m = markText(text, item)
+    if (m.verdict === 'correct' || m.note.startsWith('Missing')) return { ...m, ...at }
     const tokens = tokenize(text)
-    const elsewhere = items.findIndex((other, j) => j !== i && markTokens(tokens, other).verdict === 'correct')
-    return elsewhere >= 0 ? mark('partial', `Right item, wrong place (belongs at ${items[elsewhere].label})`) : m
+    const elsewhere = items.find((other) => other !== item && markTokens(tokens, other).verdict === 'correct')
+    return { ...(elsewhere ? mark('partial', `Right item, wrong place (belongs at ${elsewhere.label})`) : m), ...at }
   })
 }
 
+/** Arranged tiles: each slot holds an item. */
+export function markArranged(given: Item[], items: Item[], ranges: Range[] = []): Placed[] {
+  const placed = [...items]
+  for (const [from, to] of ranges) {
+    // Keep each tile that belongs in this stretch where it was put; fill the rest in card order.
+    const left = items.slice(from, to + 1)
+    const take = (g: Item) => {
+      const k = left.findIndex((x) => itemText(x) === itemText(g))
+      return k < 0 ? null : left.splice(k, 1)[0]
+    }
+    const kept = given.slice(from, to + 1).map(take)
+    kept.forEach((x, i) => { placed[from + i] = x ?? left.shift()! })
+  }
+  return placed.map((item, i) => ({
+    ...(itemText(given[i]) === itemText(item) ? mark('correct') : mark('wrong', 'Wrong place')),
+    item, swapped: itemText(item) !== itemText(items[i]),
+  }))
+}
+
 /** Spoken answers: one run of words, split across the items in order for the best fit. */
-export function markSpoken(transcript: string, items: Item[]): (Mark & { given: string })[] {
+export function markSpoken(transcript: string, items: Item[], ranges: Range[] = []): (Placed & { given: string })[] {
+  let best: (Placed & { given: string })[] = []
+  let top = -1
+  for (const order of orders(items, ranges)) {
+    const marks = alignSpoken(transcript, order)
+    const total = marks.reduce((n, m) => n + m.score, 0)
+    if (total > top) {
+      top = total
+      best = marks.map((m, i) => ({ ...m, item: order[i], swapped: order[i] !== items[i] }))
+    }
+  }
+  return best
+}
+
+function alignSpoken(transcript: string, items: Item[]): (Mark & { given: string })[] {
   const tokens = tokenize(transcript, true)
   const T = tokens.length
   const N = items.length

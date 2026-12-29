@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react'
 import { itemText, type Checklist, type Item } from '../lib/checklists'
-import { markSpoken, markWritten, type Mark, type Row } from '../lib/match'
+import { markArranged, markSpoken, markWritten, type Placed, type Row } from '../lib/match'
+import { rangesFor } from '../lib/order'
+import { useStore } from '../lib/store'
 import { reviewRows } from '../lib/meaning'
 import { transcribe } from '../lib/stt'
 
@@ -36,21 +38,21 @@ export function Arrange({ list, onDone, last = 'Check my order' }: Props) {
     for (let n = 0; n < 9 && s.every((x, i) => x === i); n++) s = shuffle(ids)
     return s
   }, [rows])
+  const { exactOrder } = useStore()
   const [slots, setSlots] = useState<(number | null)[]>(() => rows.map(() => null))
   const next = slots.indexOf(null)
   const nextRef = useRef<HTMLLIElement>(null)
   useEffect(() => { nextRef.current?.scrollIntoView({ block: 'nearest' }) }, [next])
 
   const put = (slot: number, v: number | null) => setSlots((s) => s.map((x, i) => (i === slot ? v : x)))
-  const submit = () =>
-    onDone(rows.map(({ item, section }, i) => {
-      const got = rows[slots[i]!].item
-      const ok = itemText(got) === itemText(item)
-      return {
-        section, label: item.label, expected: item, given: itemText(got),
-        verdict: ok ? 'correct' : 'wrong', score: ok ? 1 : 0, note: ok ? '' : 'Wrong place',
-      }
+  const submit = () => {
+    let from = 0
+    onDone(list.sections.flatMap((s, si) => {
+      const given = s.items.map((_, i) => rows[slots[from + i]!].item)
+      from += s.items.length
+      return rowsOf(s.title, s.items, markArranged(given, s.items, rangesFor(list, si, exactOrder)), given.map(itemText))
     }))
+  }
 
   return (
     <div className="arrange">
@@ -82,15 +84,89 @@ export function Arrange({ list, onDone, last = 'Check my order' }: Props) {
   )
 }
 
+/**
+ * Hold a row to move it, or drag it by its handle. Rows stay put on screen and their contents move,
+ * so the finger always stays on the row it started from.
+ */
+function useRowDrag(move: (section: number, from: number, to: number) => void) {
+  const [held, setHeld] = useState<string | null>(null)
+  const stop = useRef<(() => void) | null>(null)
+  useEffect(() => () => stop.current?.(), [])
+  const press = (e: Press<HTMLElement>, section: number, index: number, now: boolean) => {
+    if (e.button || stop.current) return
+    const field = e.target as HTMLInputElement
+    // Holding text you are editing should still select it.
+    if (!now && field === document.activeElement && field.value) return
+    const rows = [...e.currentTarget.closest('fieldset')!.querySelectorAll<HTMLElement>('.slot')]
+    const startX = e.clientX
+    const startY = e.clientY
+    let at = index
+    let active = false
+    const begin = () => {
+      active = true
+      setHeld(`${section}-${at}`)
+      navigator.vibrate?.(15)
+    }
+    const timer = setTimeout(begin, now ? 0 : 380)
+    const onMove = (m: PointerEvent) => {
+      if (!active) {
+        // A moving finger is scrolling, not holding.
+        if (!now && Math.hypot(m.clientX - startX, m.clientY - startY) > 9) finish()
+        return
+      }
+      const tray = innerHeight - 70
+      if (m.clientY < 90) scrollBy(0, -10)
+      else if (m.clientY > tray) scrollBy(0, 10)
+      const to = rows.findIndex((r) => m.clientY < r.getBoundingClientRect().bottom)
+      const target = to < 0 ? rows.length - 1 : to
+      if (target !== at) {
+        move(section, at, target)
+        at = target
+        setHeld(`${section}-${at}`)
+      }
+    }
+    const noScroll = (t: TouchEvent) => { if (active && t.cancelable) t.preventDefault() }
+    const noMenu = (c: Event) => c.preventDefault()
+    const finish = () => {
+      clearTimeout(timer)
+      removeEventListener('pointermove', onMove)
+      removeEventListener('pointerup', finish)
+      removeEventListener('pointercancel', finish)
+      removeEventListener('touchmove', noScroll)
+      removeEventListener('touchend', noScroll)
+      removeEventListener('contextmenu', noMenu)
+      stop.current = null
+      setHeld(null)
+    }
+    stop.current = finish
+    addEventListener('pointermove', onMove)
+    addEventListener('pointerup', finish)
+    addEventListener('pointercancel', finish)
+    addEventListener('touchmove', noScroll, { passive: false })
+    addEventListener('touchend', noScroll, { passive: false })
+    addEventListener('contextmenu', noMenu)
+  }
+  return { held, press }
+}
+
 /** Type each item from memory. */
 export function Write({ list, onDone, last = 'Check my answers' }: Props) {
   const [text, setText] = useState<string[][]>(() => list.sections.map((s) => s.items.map(() => '')))
   const form = useRef<HTMLFormElement>(null)
+  const { exactOrder } = useStore()
+  const move = (section: number, from: number, to: number) =>
+    setText((t) => t.map((r, a) => {
+      if (a !== section || to < 0 || to >= r.length) return r
+      const n = [...r]
+      n.splice(to, 0, ...n.splice(from, 1))
+      return n
+    }))
+  const { held, press } = useRowDrag(move)
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     if (busy) return
     setBusy(true)
-    onDone(await reviewRows(list.sections.flatMap((s, si) => rowsOf(s.title, s.items, markWritten(text[si], s.items), text[si]))))
+    onDone(await reviewRows(list.sections.flatMap((s, si) => rowsOf(s.title, s.items, markWritten(text[si], s.items, rangesFor(list, si, exactOrder)), text[si]))))
   }
   return (
     <form
@@ -105,18 +181,32 @@ export function Write({ list, onDone, last = 'Check my answers' }: Props) {
       }}
     >
       <p className="hint">Key words are enough, like “fuel selector closed”. Spelling slips are fine.</p>
+      <p className="hint">Forgot a step? Hold an empty row and drag it up to make space.</p>
       {list.sections.map((s, si) => (
         <fieldset key={si}>
           {s.title && <legend className="branch">{s.title}</legend>}
           {s.items.map((item, i) => (
-            <label key={i} className="slot">
+            <div key={i} className={'slot' + (held === `${si}-${i}` ? ' held' : '')} onPointerDown={(e) => press(e, si, i, false)}>
               <span className="num">{item.label}</span>
               <input
                 value={text[si][i]} aria-label={`${s.title} item ${item.label}`}
                 onChange={(e) => setText((t) => t.map((r, a) => (a === si ? r.map((x, b) => (b === i ? e.target.value : x)) : r)))}
                 autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="next"
               />
-            </label>
+              {s.items.length > 1 && (
+                <button
+                  type="button" className="grip" aria-label={`Move item ${item.label}. Use the up and down arrow keys.`}
+                  onPointerDown={(e) => { e.stopPropagation(); press(e, si, i, true) }}
+                  onKeyDown={(e) => {
+                    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+                    if (!by) return
+                    e.preventDefault()
+                    move(si, i, i + by)
+                    form.current!.querySelectorAll('fieldset')[si].querySelectorAll<HTMLElement>('.grip')[i + by]?.focus()
+                  }}
+                ><i /><i /><i /></button>
+              )}
+            </div>
           ))}
         </fieldset>
       ))}
@@ -125,11 +215,12 @@ export function Write({ list, onDone, last = 'Check my answers' }: Props) {
   )
 }
 
-const rowsOf = (section: string, items: Item[], marks: Mark[], given: string[]): Row[] =>
-  items.map((item, i) => ({ ...marks[i], section, label: item.label, expected: item, given: given[i] }))
+const rowsOf = (section: string, items: Item[], marks: Placed[], given: string[]): Row[] =>
+  marks.map(({ item, ...m }, i) => ({ ...m, section, label: items[i].label, expected: item, given: given[i] }))
 
 /** Say each part of the checklist aloud. One recording per part. */
 export function Speak({ list, onDone, last = 'Check my answers' }: Props) {
+  const { exactOrder } = useStore()
   const [part, setPart] = useState(0)
   const [heard, setHeard] = useState<string[]>([])
   const [phase, setPhase] = useState<'ready' | 'recording' | 'working' | 'heard'>('ready')
@@ -191,7 +282,7 @@ export function Speak({ list, onDone, last = 'Check my answers' }: Props) {
   const go = () => {
     if (!isLast) { setPart(part + 1); setPhase('ready'); return }
     onDone(list.sections.flatMap((x, i) => {
-      const marks = markSpoken(heard[i] ?? '', x.items)
+      const marks = markSpoken(heard[i] ?? '', x.items, rangesFor(list, i, exactOrder))
       return rowsOf(x.title, x.items, marks, marks.map((m) => m.given))
     }))
   }
@@ -231,6 +322,7 @@ export function Review({ rows }: { rows: Row[] }) {
             <span className="num" aria-label={r.verdict}>{r.byMeaning ? '≈' : r.verdict === 'correct' ? '✓' : r.verdict === 'partial' ? '½' : '✕'}</span>
             <div>
               <Line item={r.expected} />
+              {r.swapped && r.verdict === 'correct' && <p>Not the card’s order, but these steps can swap.</p>}
               {(r.verdict !== 'correct' || r.byMeaning) && <p>{r.note}{r.given && <>. You gave: <q>{r.given}</q></>}</p>}
             </div>
           </div>

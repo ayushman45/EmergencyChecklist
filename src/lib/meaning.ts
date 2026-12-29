@@ -3,12 +3,39 @@ import { useSyncExternalStore } from 'react'
 import { decide, guard } from './judge'
 import type { Row } from './match'
 
-type Status = { state: 'off' | 'loading' | 'ready'; mb: number }
+type Status = { state: 'off' | 'loading' | 'ready'; mb: number; error?: string }
 let status: Status = { state: 'off', mb: 0 }
 const listeners = new Set<() => void>()
 const setStatus = (s: Status) => { status = s; listeners.forEach((f) => f()) }
 export const useMeaning = () =>
   useSyncExternalStore((f) => { listeners.add(f); return () => void listeners.delete(f) }, () => status)
+
+const KEY = 'archer-smart-marking'
+const saved = () => { try { return localStorage.getItem(KEY) } catch { return null } }
+const save = (v: string) => { try { localStorage.setItem(KEY, v) } catch { /* storage blocked */ } }
+/** The person said "Not now", so the offer moves to Settings. */
+export const wasDeclined = () => saved() === 'off'
+export const decline = () => { save('off'); setStatus({ ...status }) }
+
+const modelFiles = async () => {
+  const store = await caches.open('transformers-cache')
+  return { store, files: (await store.keys()).filter((r) => r.url.includes('MiniLM')) }
+}
+
+/** Never downloads by itself: only loads a model that is already on this phone. */
+export async function resumeMeaning() {
+  if (saved() === 'off') return
+  try {
+    if (saved() === 'on' || (await modelFiles()).files.some((r) => r.url.endsWith('.onnx'))) await installMeaning()
+  } catch { /* no offline storage in this browser */ }
+}
+
+export async function removeMeaning() {
+  save('off')
+  fail('Removed')
+  const { store, files } = await modelFiles()
+  await Promise.all(files.map((r) => store.delete(r)))
+}
 
 let worker: Worker | null = null
 let bank: number[][] = []
@@ -30,10 +57,8 @@ function call(msg: object): Promise<number[][]> {
   })
 }
 
-export async function startMeaning(asked = false) {
+export async function installMeaning() {
   if (status.state !== 'off') return
-  // Respect the phone's data saver unless the person asked for the download.
-  if (!asked && (navigator as any).connection?.saveData) return
   setStatus({ state: 'loading', mb: 0 })
   try {
     // Offline storage must be running first, or the engine file is not kept.
@@ -50,10 +75,13 @@ export async function startMeaning(asked = false) {
     }
     bank = await call({ type: 'load', engine: new URL('./ort/', document.baseURI).href })
     setStatus({ state: 'ready', mb: 23 })
+    save('on')
     navigator.storage?.persist?.().catch(() => {})
   } catch (e) {
     console.warn('Smart marking unavailable', e)
+    if ((status as Status).state !== 'loading') return // removed while loading
     fail('Marking model unavailable')
+    setStatus({ state: 'off', mb: 0, error: navigator.onLine ? 'The model could not be installed. Try again.' : 'You are offline. Connect once to install the model.' })
   }
 }
 
