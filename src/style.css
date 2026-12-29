@@ -73,7 +73,7 @@ h2 { font-size: 15px; margin: 10px 0 8px; }
 .caution { border: 2px solid var(--amber); border-radius: 6px; padding: 12px; }
 
 .flash { display: grid; gap: 12px; }
-.face { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; min-height: 46dvh; padding: 4px 8px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.face { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; min-height: 38dvh; padding: 4px 8px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .face .branch { align-self: stretch; }
 .big-num { font: 400 40px/1 'B612 Mono', monospace; color: var(--soft); margin: auto 0 12px; }
 .challenge { font-size: 26px; line-height: 1.25; text-wrap: balance; margin-bottom: 16px; }
@@ -127,3 +127,5 @@ details .review { border-top: 1px solid var(--rule); } details .link { margin-le
 .offer { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; display: grid; gap: 10px; }
 .offer h2 { margin: 0; font-size: 17px; } .offer .row { gap: 8px; } .offer .row > * { flex: 1; }
 .settings { display: grid; gap: 14px; } .settings h2 { margin-bottom: 0; } .settings h3 { font-size: 16px; } .settings .link { padding-left: 0; }
+.skip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .skip h2 { grid-column: 1 / -1; margin: 0; }
+.skip small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }

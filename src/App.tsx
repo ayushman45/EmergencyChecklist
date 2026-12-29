@@ -179,6 +179,11 @@ function Learn({ list }: { list: Checklist }) {
             <button className="link" disabled={!n} onClick={() => { setShown(false); setN(n - 1) }}>Previous</button>
             <button className="link" onClick={() => setN(items.length)}>Full checklist</button>
           </div>
+          <nav className="skip" aria-label="Skip to a test">
+            <h2>Skip to a test</h2>
+            <a className="secondary" href={`#/test/arrange/${list.id}`}>Arrange{best.arrange !== undefined && <small>Best {best.arrange}%</small>}</a>
+            <a className="secondary" href={`#/test/write/${list.id}`}>Write{best.write !== undefined && <small>Best {best.write}%</small>}</a>
+          </nav>
         </div>
       ) : (
         <>
