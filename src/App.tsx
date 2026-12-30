@@ -325,8 +325,17 @@ function Test({ list, kind }: { list: Checklist; kind: Kind }) {
 /** Says plainly whether the AI had a part in this result. */
 function AiNote({ rows }: { rows: Row[] }) {
   const m = useMeaning()
-  const helped = rows.filter((r) => r.byMeaning).length
-  if (m.state === 'ready') return <p className="hint">AI marking is on. {helped ? `It accepted ${helped} of these, marked ≈.` : 'It did not accept any of the misses.'}</p>
+  const missed = rows.filter((r) => r.verdict !== 'correct' || r.byMeaning)
+  const asked = missed.filter((r) => r.aiAsked).length
+  const helped = missed.filter((r) => r.byMeaning).length
+  if (m.state === 'ready')
+    return (
+      <p className="hint">
+        {asked
+          ? `Key words missed ${missed.length}. The AI checked ${asked} of them and accepted ${helped || 'none'}${helped ? ', marked ≈' : ''}.`
+          : 'The AI was not used here. Fixed rules decided these misses, because it often confuses opposites and numbers.'}
+      </p>
+    )
   return <p className="hint">AI marking is off, so this used the stored words only. You can install it in Settings on the home screen.</p>
 }
 

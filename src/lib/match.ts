@@ -22,7 +22,7 @@ const CANON: Record<string, string> = {
   activated: 'activate', retracted: 'retract', unlatched: 'unlatch', pulled: 'pull', practicable: 'practical',
   maximum: 'max', immediate: 'immediately', armed: 'arm', extinguish: 'extinguished', extinguised: 'extinguished',
   continued: 'continue', stabilise: 'stabilize', stabilised: 'stabilize', stabilized: 'stabilize',
-  mast: 'master', mstr: 'master', amp: 'ammeter', cb: 'breaker', stby: 'standby', lite: 'light', lights: 'lighting', respond: 'respond', responding: 'respond',
+  mast: 'master', prac: 'practical', pract: 'practical', practically: 'practical', ops: 'operation', mstr: 'master', amp: 'ammeter', cb: 'breaker', stby: 'standby', lite: 'light', lights: 'lighting', respond: 'respond', responding: 'respond',
   change: 'change', prop: 'propeller', prepared: 'prepare', land: 'land', tripped: 'trip', airspeed: 'speed',
   break: 'brake', firm: 'firmly', cool: 'cold', demister: 'defroster', defrost: 'defroster', defog: 'defroster',
   normally: 'normal', nor: 'normal', automatic: 'auto', sec: 'second', instrument: 'instrument', instmnt: 'instrument',
@@ -81,6 +81,9 @@ export function tokenize(raw: string, spoken = false): string[] {
   if (spoken) for (const [re, to] of HEARD) t = t.replace(re, to)
   t = t
     .replace(/\bshut[\s-]+(it )?down\b/g, 'shutdown')
+    // Saying what not to do can be the right answer: "don't overspeed", "do not exceed 100".
+    .replace(/\b(do not|don'?t|never|not|no|without|prevent)\s+(?!avoid)((let|allow|go|get|the|it|any|an?|to|into|propeller|prop|engine|aircraft)\s+)*over[\s-]?speed(ing)?\b/g, 'avoid overspeed')
+    .replace(/\b(do not|don'?t|never|not)\s+((go|fly|be|get)\s+)?(exceed|above|over|more than|faster than)\b/g, 'below')
     .replace(/^\s*(\d{1,2}|[a-h])\s*[.)]\s+/, '') // "1. thrust lever"
     .replace(/(\d),(\d{3})\b/g, '$1$2')
     .replace(/(\d+)\s*k\b/g, '$1000')
@@ -198,6 +201,11 @@ export function markTokens(tokens: string[], item: Item): Mark {
   // "Engine parameters" covers any gauge, so naming one there is only extra detail.
   const other = !c.own.has('parameter') && COMPONENTS.some((w) => tokens.includes(w) && !c.own.has(w))
   if (nameOk && other) return mark('wrong', 'Different item')
+  const urgency = (w: string[]) => w.some((x) => tokens.includes(x))
+  if (nameOk && c.own.has('practical') && urgency(['asap', 'possible', 'immediately', 'now']))
+    return mark('partial', '“Possible” (ASAP) is more urgent than the card’s “practical”')
+  if (nameOk && c.own.has('possible') && urgency(['practical', 'convenient', 'suitable']))
+    return mark('partial', '“Practical” is less urgent than the card’s “possible”')
   if (nameOk && clash) return mark('wrong', 'Wrong action')
   if (nameOk && actionOk) return mark('correct')
   if (nameOk) return mark('partial', actionHits ? 'Action incomplete' : 'Action missing or different')
@@ -210,7 +218,7 @@ export function markTokens(tokens: string[], item: Item): Mark {
 
 export const markText = (text: string, item: Item) => markTokens(tokenize(text), item)
 
-export type Row = Mark & { byMeaning?: boolean; swapped?: boolean } & { section: string; label: string; expected: Item; given: string }
+export type Row = Mark & { byMeaning?: boolean; aiAsked?: boolean; swapped?: boolean } & { section: string; label: string; expected: Item; given: string }
 
 /** A mark plus the item it was given for, which can differ from the card's order where steps may swap. */
 export type Placed = Mark & { item: Item; swapped: boolean }

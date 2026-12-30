@@ -100,8 +100,8 @@ export async function reviewRows(rows: Row[]): Promise<Row[]> {
     ])
     const passed = new Set(open.filter((r, i) => decide(vectors[i], r.expected, bank).ok))
     return rows.map((r) => (passed.has(r)
-      ? { ...r, verdict: 'correct', score: 1, byMeaning: true, note: 'Accepted by meaning, so compare it with the card' }
-      : r))
+      ? { ...r, verdict: 'correct', score: 1, byMeaning: true, aiAsked: true, note: 'Accepted by meaning, so compare it with the card' }
+      : open.includes(r) ? { ...r, aiAsked: true } : r))
   } catch {
     return rows
   }
